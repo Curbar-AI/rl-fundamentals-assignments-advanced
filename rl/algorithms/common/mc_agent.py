@@ -1,4 +1,4 @@
-from rl.algorithms.common.base_agent import BaseAgent
+﻿from rl.algorithms.common.base_agent import BaseAgent
 from rl.common.q_value_table import QValueTable
 from rl.common.results_logger import ResultsLogger
 import numpy as np
@@ -42,7 +42,7 @@ class StateActionStats:
         """
         self.stats[state][action] += 1
 
-    def update_importance_sampling(self, state: Tuple[int, ...], action: int, importance_sampling_ratio: float)-> None:
+    def update_importance_sampling(self, state: Tuple[int, ...], action: int, importance_sampling_ratio: float) -> None:
         """
         Updates the cumulative sum of importance sampling ratios.
 
@@ -51,7 +51,7 @@ class StateActionStats:
             action (int): The action.
             importance_sampling_ratio (float): The importance sampling ratio.
         """
-        pass  # TODO: Implement this function
+        self.stats[state][action] += importance_sampling_ratio
 
 
 class MonteCarloAgent(BaseAgent):
@@ -67,12 +67,12 @@ class MonteCarloAgent(BaseAgent):
     """
 
     def __init__(
-            self,
-            env,
-            gamma: float,
-            epsilon: float = None,
-            logger: ResultsLogger = None,
-            random_seed: int = None
+        self,
+        env,
+        gamma: float,
+        epsilon: float = None,
+        logger: ResultsLogger = None,
+        random_seed: int = None,
     ) -> None:
         super().__init__(env, gamma, random_seed)
         self.name: str = "Base Monte Carlo Agent"
@@ -80,15 +80,11 @@ class MonteCarloAgent(BaseAgent):
 
         self.logger: ResultsLogger = logger if logger else ResultsLogger()
 
-        # Initialise common Monte Carlo agent attributes
         self.q_values: Union[QValueTable, None] = None
         self.policy: Union[object, None] = None
-
         self.returns: Union[object, None] = None
         self.state_action_stats: Union[StateActionStats, None] = None
 
-        # TODO: shift to an environment-specific method?
-        # Get env shape
         self.state_shape: Tuple[int, ...] = ()
         for space in self.env.observation_space:
             self.state_shape += (space.n,)
@@ -108,11 +104,11 @@ class MonteCarloAgent(BaseAgent):
             bool: True if subelement is present, False otherwise.
         """
         for tpl in my_list:
-            if subelement == tpl[:len(subelement)]:
+            if subelement == tpl[: len(subelement)]:
                 return True
         return False
 
-    def _generate_episode(self, exploring_starts: bool = True)-> List[Tuple[Tuple[int, ...], int, float]]:
+    def _generate_episode(self, exploring_starts: bool = True) -> List[Tuple[Tuple[int, ...], int, float]]:
         """
         Generates an episode by interacting with the environment.
 
@@ -123,8 +119,28 @@ class MonteCarloAgent(BaseAgent):
             List[Tuple[Tuple[int, ...], int, float]]:
             The generated episode consisting of (state, action, reward) tuples.
         """
-        pass  # TODO: Implement this function
+        episode: List[Tuple[Tuple[int, ...], int, float]] = []
 
+        if exploring_starts:
+            state, _ = self.env.reset()
+            action: int = np.random.randint(0, self.env.action_space.n)
+        else:
+            state, _ = self.env.reset()
+            action = self.act(state)
+
+        while True:
+            next_state, reward, terminated, truncated, _ = self.env.step(action)
+            episode.append((state, action, reward))
+            self.logger.log_timestep(reward)
+
+            done: bool = terminated or truncated
+            if done:
+                break
+
+            state = next_state
+            action = self.act(state)
+
+        return episode
 
     def reset(self) -> None:
         """
